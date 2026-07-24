@@ -1,0 +1,14 @@
+{
+  "name": "dash-randomizer",
+  "version": "1.0.0",
+  "description": "Browser extension that swaps every dash on a page for a random hyphen, en dash, or em dash.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test 'test/**/*.test.mjs'",
+    "build": "node scripts/build.mjs"
+  },
+  "devDependencies": {
+    "jsdom": "^26.0.0"
+  }
+}

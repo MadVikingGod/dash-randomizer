@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Dash Randomizer",
+  "version": "1.0.0",
+  "description": "Replaces every dash in a page's text with a random choice of hyphen, en dash, or em dash.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Dash Randomizer",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png",
+      "128": "icons/icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "permissions": ["storage"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "dash-randomizer@example.com",
+      "strict_min_version": "115.0"
+    }
+  }
+}
