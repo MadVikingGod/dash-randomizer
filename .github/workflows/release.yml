@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # Handy for rehearsing a release without cutting a tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Version tag to build, e.g. v1.0.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    name: Verify tag and run checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # A tag that disagrees with the manifest would ship artifacts labelled
+      # with the wrong version, so stop before anything is built.
+      - name: Tag matches manifest version
+        run: node scripts/check-version.mjs "$TAG"
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  package:
+    name: Package Chrome and Firefox
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Validate the Firefox package
+        run: npm run lint:firefox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: dist/*.zip
+          if-no-files-found: error
+
+  safari:
+    name: Package Safari Xcode project
+    needs: verify
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Convert to a Safari web extension
+        run: |
+          xcrun safari-web-extension-converter dist/chrome \
+            --project-location build/safari \
+            --app-name "Dash Randomizer" \
+            --bundle-identifier com.example.dashrandomizer \
+            --swift \
+            --macos-only \
+            --no-open \
+            --no-prompt \
+            --force
+      # Deliberately unsigned. Shipping to the App Store needs an Apple
+      # Developer account, a Developer ID certificate, and notarization -
+      # none of which can live in a public repo's CI without secrets.
+      # Open this project in Xcode, set your team, then archive and submit.
+      - name: Archive the Xcode project
+        run: |
+          cd build/safari
+          zip -r -q "$GITHUB_WORKSPACE/dash-randomizer-safari-xcode.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: safari-project
+          path: dash-randomizer-safari-xcode.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [package, safari]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: List what we are about to publish
+        run: find artifacts -type f
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          draft: true
+          generate_release_notes: true
+          files: artifacts/**/*.zip
+          body: |
+            Built from `${{ env.TAG }}`.
+
+            | Artifact | Where it goes |
+            | --- | --- |
+            | `dash-randomizer-chrome.zip` | Chrome Web Store dashboard |
+            | `dash-randomizer-firefox.zip` | addons.mozilla.org |
+            | `dash-randomizer-safari-xcode.zip` | Open in Xcode, sign, submit |
+
+            Store uploads are manual. The release is created as a draft so the
+            artifacts can be checked before it goes public.

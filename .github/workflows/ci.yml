@@ -1,0 +1,137 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to a PR makes the in-flight run obsolete.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier
+        run: npm run format:check
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Pinned to 22: the glob syntax `npm test` passes to `node --test`
+          # needs Node 22 or newer.
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  chrome:
+    name: Chrome - build and browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Build
+        run: npm run build
+      - name: Load the extension in Chromium and drive the popup
+        run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-build
+          path: dist/dash-randomizer-chrome.zip
+
+  firefox:
+    name: Firefox - build and manifest validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      # web-ext lint is the same validator addons.mozilla.org runs at review
+      # time, so a clean run here means the upload will not bounce.
+      - name: web-ext lint
+        run: npm run lint:firefox
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: firefox-build
+          path: dist/dash-randomizer-firefox.zip
+
+  safari:
+    name: Safari - conversion and build
+    # macOS runners bill at 10x the Linux rate; this job exists because Safari
+    # cannot be validated any other way - the converter ships inside Xcode.
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      # Safari reads the Chrome flavour of the manifest: it has no use for
+      # browser_specific_settings, which is Gecko-only.
+      - name: Convert to a Safari web extension
+        run: |
+          xcrun safari-web-extension-converter dist/chrome \
+            --project-location build/safari \
+            --app-name "Dash Randomizer" \
+            --bundle-identifier com.example.dashrandomizer \
+            --swift \
+            --macos-only \
+            --no-open \
+            --no-prompt \
+            --force
+      - name: Build the generated Xcode project
+        run: |
+          project=$(find build/safari -name '*.xcodeproj' -maxdepth 2 | head -1)
+          echo "Building $project"
+          scheme=$(xcodebuild -project "$project" -list -json | node -e '
+            let raw = "";
+            process.stdin.on("data", (d) => (raw += d));
+            process.stdin.on("end", () => {
+              const info = JSON.parse(raw).project;
+              process.stdout.write((info.schemes || [])[0] ?? "");
+            });
+          ')
+          echo "Using scheme $scheme"
+          # Unsigned: signing a distributable build needs Apple Developer
+          # credentials, which CI does not have. This proves it compiles.
+          xcodebuild build \
+            -project "$project" \
+            -scheme "$scheme" \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO

@@ -6,9 +6,20 @@
   "type": "module",
   "scripts": {
     "test": "node --test 'test/**/*.test.mjs'",
-    "build": "node scripts/build.mjs"
+    "test:e2e": "node test/e2e/chromium.e2e.mjs",
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "format": "prettier --write .",
+    "build": "node scripts/build.mjs",
+    "lint:firefox": "web-ext lint --source-dir dist/firefox --self-hosted"
   },
   "devDependencies": {
-    "jsdom": "^26.0.0"
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^17.7.0",
+    "jsdom": "^26.0.0",
+    "playwright": "^1.62.0",
+    "prettier": "^3.9.6",
+    "web-ext": "^10.5.0"
   }
 }

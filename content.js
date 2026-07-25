@@ -20,14 +20,7 @@
   const DASHES = ["-", "–", "—"];
 
   /** Elements whose text we never touch. */
-  const SKIP_TAGS = new Set([
-    "SCRIPT",
-    "STYLE",
-    "NOSCRIPT",
-    "TEXTAREA",
-    "TITLE",
-    "TEMPLATE",
-  ]);
+  const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "TITLE", "TEMPLATE"]);
 
   /** Additionally skipped when the "leave code alone" option is on. */
   const CODE_TAGS = new Set(["CODE", "PRE", "KBD", "SAMP", "VAR", "TT"]);
@@ -82,8 +75,11 @@
       processTextNode(root);
       return;
     }
-    if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_NODE
-        && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) {
+    if (
+      root.nodeType !== Node.ELEMENT_NODE &&
+      root.nodeType !== Node.DOCUMENT_NODE &&
+      root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE
+    ) {
       return;
     }
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

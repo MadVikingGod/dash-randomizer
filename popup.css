@@ -21,7 +21,11 @@ body {
   padding: 14px;
   background: var(--bg);
   color: var(--fg);
-  font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif;
+  font:
+    13px/1.4 system-ui,
+    -apple-system,
+    Segoe UI,
+    sans-serif;
 }
 
 h1 {
